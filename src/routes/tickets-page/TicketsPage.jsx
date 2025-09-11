@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { TicketsSkeleton } from '../../components/Skeletons.jsx';
 import FiltersBar from '../../components/FiltersBar.jsx';
 import VirtualTicketList from '../../components/VirtualTicketList.jsx';
@@ -22,13 +23,38 @@ export default function TicketsPage() {
     refetch,
   } = useTicketsPage();
 
+  const handleToggleCreate = useCallback(() => {
+    setShowCreate((s) => !s);
+  }, [setShowCreate]);
+
+  const handleCreateSubmit = useCallback(
+    (e) => {
+      e.preventDefault();
+      const userId = newAssignee === 'all' ? 1 : Number(newAssignee);
+      createMutation.mutate({
+        title: newTitle || 'New ticket',
+        body: newBody || 'Describe the issue…',
+        userId,
+      });
+    },
+    [newAssignee, newTitle, newBody, createMutation]
+  );
+
+  const handleCancelCreate = useCallback(() => {
+    setShowCreate(false);
+  }, [setShowCreate]);
+
+  const handleRetry = useCallback(() => {
+    refetch();
+  }, [refetch]);
+
   return (
     <div className='space-y-4'>
       <div className='flex items-center justify-between'>
         <h1 className='text-2xl font-semibold'>Tickets</h1>
         <button
           type='button'
-          onClick={() => setShowCreate((s) => !s)}
+          onClick={handleToggleCreate}
           className='rounded-md bg-indigo-600 px-3 py-2 text-white disabled:opacity-50'
           disabled={createMutation.isPending}
           aria-live='polite'>
@@ -38,15 +64,7 @@ export default function TicketsPage() {
       {showCreate && (
         <form
           className='rounded-lg border bg-white p-4 space-y-3'
-          onSubmit={(e) => {
-            e.preventDefault();
-            const userId = newAssignee === 'all' ? 1 : Number(newAssignee);
-            createMutation.mutate({
-              title: newTitle || 'New ticket',
-              body: newBody || 'Describe the issue…',
-              userId,
-            });
-          }}
+          onSubmit={handleCreateSubmit}
           aria-label='Create ticket'>
           <div className='grid gap-3 md:grid-cols-2'>
             <label className='block'>
@@ -90,7 +108,7 @@ export default function TicketsPage() {
             <button
               type='button'
               className='rounded-md border px-3 py-2'
-              onClick={() => setShowCreate(false)}>
+              onClick={handleCancelCreate}>
               Cancel
             </button>
           </div>
@@ -112,7 +130,7 @@ export default function TicketsPage() {
             <button
               type='button'
               className='mt-3 rounded-md border px-3 py-2'
-              onClick={() => refetch()}>
+              onClick={handleRetry}>
               Retry
             </button>
           </div>

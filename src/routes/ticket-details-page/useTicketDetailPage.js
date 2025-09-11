@@ -49,7 +49,7 @@ export const useTicketDetailPage = () => {
       setTitle(ticketQuery.data.title);
       setBody(ticketQuery.data.body);
     }
-  }, [ticketQuery.data?.id]);
+  }, [ticketQuery.data]);
 
   // Conflict detection on background refresh
   const lastSeenDataUpdatedAt = useRef(ticketQuery.dataUpdatedAt);
@@ -146,8 +146,8 @@ export const useTicketDetailPage = () => {
     },
   });
 
-  const users = usersQuery.data || [];
-  const notes = notesQuery.data || [];
+  const users = useMemo(() => usersQuery.data || [], [usersQuery.data]);
+  const notes = useMemo(() => notesQuery.data || [], [notesQuery.data]);
   const compiled = useMemo(
     () => ({ __html: DOMPurify.sanitize(marked.parse(body || '')) }),
     [body]

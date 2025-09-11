@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export const useTicketMeta = create((set, get) => ({
+export const useTicketMeta = create((set) => ({
   // id -> { status: 'open'|'ack'|'resolved', assigneeId: number|null, updatedAt: number }
   metaById: {},
   upsert(id, partial) {

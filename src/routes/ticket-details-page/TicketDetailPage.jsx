@@ -1,7 +1,7 @@
 import { TicketDetailSkeleton } from '../../components/Skeletons.jsx';
 import { useTicketMeta } from '../../store/ticketMeta.js';
 import { useTicketDetailPage } from './useTicketDetailPage.js';
-import { useState } from 'react';
+import { useState, useCallback, memo } from 'react';
 
 export default function TicketDetailPage() {
   const {
@@ -23,6 +23,48 @@ export default function TicketDetailPage() {
   } = useTicketDetailPage();
   const { upsert } = useTicketMeta();
 
+  const handleReload = useCallback(() => {
+    setTitle(ticketQuery.data.title);
+    setBody(ticketQuery.data.body);
+    setHasConflict(false);
+  }, [ticketQuery.data, setTitle, setBody, setHasConflict]);
+
+  const handleDismiss = useCallback(() => {
+    setHasConflict(false);
+  }, [setHasConflict]);
+
+  const handleTitleBlur = useCallback(() => {
+    if (title !== ticketQuery.data?.title) updateMutation.mutate({ title });
+  }, [title, ticketQuery.data?.title, updateMutation]);
+
+  const handleStatusChange = useCallback(
+    (e) => {
+      upsert(ticketId, { status: e.target.value });
+    },
+    [upsert, ticketId]
+  );
+
+  const handleAssigneeChange = useCallback(
+    (e) => {
+      const match = users.find(
+        (u) => u.name.toLowerCase() === e.target.value.toLowerCase()
+      );
+      upsert(ticketId, { assigneeId: match ? match.id : null });
+    },
+    [users, upsert, ticketId]
+  );
+
+  const handleDelete = useCallback(() => {
+    deleteMutation.mutate();
+  }, [deleteMutation]);
+
+  const handleCreateNote = useCallback(
+    (text) => {
+      createNote.mutate(text);
+    },
+    [createNote]
+  );
+
   if (ticketQuery.isLoading) return <TicketDetailSkeleton />;
 
   return (
@@ -41,17 +83,11 @@ export default function TicketDetailPage() {
           role='status'
           aria-live='polite'>
           Newer data detected on the server.{' '}
-          <button
-            className='underline'
-            onClick={() => {
-              setTitle(ticketQuery.data.title);
-              setBody(ticketQuery.data.body);
-              setHasConflict(false);
-            }}>
+          <button className='underline' onClick={handleReload}>
             Reload
           </button>{' '}
           or{' '}
-          <button className='underline' onClick={() => setHasConflict(false)}>
+          <button className='underline' onClick={handleDismiss}>
             Dismiss
           </button>
         </div>
@@ -65,10 +101,7 @@ export default function TicketDetailPage() {
               className='mt-1 w-full rounded-md border px-3 py-2'
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              onBlur={() => {
-                if (title !== ticketQuery.data?.title)
-                  updateMutation.mutate({ title });
-              }}
+              onBlur={handleTitleBlur}
             />
           </label>
 
@@ -103,7 +136,7 @@ export default function TicketDetailPage() {
             <select
               className='mt-1 w-full rounded-md border px-2 py-2'
               value={meta.status}
-              onChange={(e) => upsert(ticketId, { status: e.target.value })}>
+              onChange={handleStatusChange}>
               <option value='open'>Open</option>
               <option value='ack'>Acknowledged</option>
               <option value='resolved'>Resolved</option>
@@ -119,12 +152,7 @@ export default function TicketDetailPage() {
               defaultValue={
                 users.find((u) => u.id === meta.assigneeId)?.name || ''
               }
-              onChange={(e) => {
-                const match = users.find(
-                  (u) => u.name.toLowerCase() === e.target.value.toLowerCase()
-                );
-                upsert(ticketId, { assigneeId: match ? match.id : null });
-              }}
+              onChange={handleAssigneeChange}
             />
             <datalist id='assignees'>
               {users.map((u) => (
@@ -135,7 +163,7 @@ export default function TicketDetailPage() {
 
           <button
             type='button'
-            onClick={() => deleteMutation.mutate()}
+            onClick={handleDelete}
             className='w-full rounded-md border border-red-300 bg-red-50 px-3 py-2 text-red-700 hover:bg-red-100'>
             Delete Ticket
           </button>
@@ -145,7 +173,7 @@ export default function TicketDetailPage() {
       <section aria-label='Notes' className='space-y-3'>
         <h2 className='text-lg font-medium'>Notes</h2>
         <NewNoteForm
-          onSubmit={(text) => createNote.mutate(text)}
+          onSubmit={handleCreateNote}
           isPending={createNote.isPending}
         />
         <ul role='list' className='divide-y rounded-md border bg-white'>
@@ -163,23 +191,33 @@ export default function TicketDetailPage() {
   );
 }
 
-function NewNoteForm({ onSubmit, isPending }) {
+const NewNoteForm = memo(function NewNoteForm({ onSubmit, isPending }) {
   const [text, setText] = useState('');
+
+  const handleSubmit = useCallback(
+    (e) => {
+      e.preventDefault();
+      if (!text.trim()) return;
+      onSubmit(text.trim());
+      setText('');
+    },
+    [text, onSubmit]
+  );
+
+  const handleTextChange = useCallback((e) => {
+    setText(e.target.value);
+  }, []);
+
   return (
     <form
       className='flex items-start gap-2'
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!text.trim()) return;
-        onSubmit(text.trim());
-        setText('');
-      }}
+      onSubmit={handleSubmit}
       aria-label='Add note'>
       <textarea
         className='min-h-[60px] flex-1 rounded-md border px-3 py-2'
         placeholder='Write a note…'
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={handleTextChange}
       />
       <button
         type='submit'
@@ -190,4 +228,4 @@ function NewNoteForm({ onSubmit, isPending }) {
       </button>
     </form>
   );
-}
+});

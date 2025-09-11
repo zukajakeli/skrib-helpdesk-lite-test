@@ -1,10 +1,34 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useCallback, memo } from 'react';
 
-export default function KeyboardListNav({ itemCount, onActivate }) {
+const KeyboardListNav = ({ itemCount, onActivate, containerRef }) => {
   const activeIndexRef = useRef(0);
 
-  useEffect(() => {
-    function onKey(e) {
+  const focusCurrent = useCallback(() => {
+    const el = document.querySelector(
+      `[data-kbd-index="${activeIndexRef.current}"] a`
+    );
+    if (el) el.focus();
+  }, []);
+
+  const handleKeyDown = useCallback(
+    (e) => {
+      if (!containerRef?.current?.contains(document.activeElement)) {
+        return;
+      }
+
+      const currentFocusedElement = document.activeElement;
+      const currentTicketItem =
+        currentFocusedElement?.closest('[data-kbd-index]');
+
+      if (currentTicketItem) {
+        const currentIndex = parseInt(
+          currentTicketItem.getAttribute('data-kbd-index')
+        );
+        if (!isNaN(currentIndex)) {
+          activeIndexRef.current = currentIndex;
+        }
+      }
+
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         activeIndexRef.current = Math.min(
@@ -20,16 +44,16 @@ export default function KeyboardListNav({ itemCount, onActivate }) {
         e.preventDefault();
         onActivate?.(activeIndexRef.current);
       }
-    }
-    function focusCurrent() {
-      const el = document.querySelector(
-        `[data-kbd-index="${activeIndexRef.current}"] a`
-      );
-      if (el) el.focus();
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [itemCount, onActivate]);
+    },
+    [itemCount, onActivate, containerRef, focusCurrent]
+  );
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleKeyDown]);
 
   return null;
-}
+};
+
+export default memo(KeyboardListNav);

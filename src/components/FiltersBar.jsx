@@ -1,11 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, memo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { keys } from '../lib/keys';
 import { useFilters } from '../store/filters';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 
-export default function FiltersBar() {
+const FiltersBar = () => {
   const { data: users } = useQuery({
     queryKey: keys.users,
     queryFn: api.listUsers,
@@ -89,4 +89,6 @@ export default function FiltersBar() {
       </label>
     </form>
   );
-}
+};
+
+export default memo(FiltersBar);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api.js';
@@ -76,34 +76,41 @@ export const useTicketsPage = () => {
     },
   });
 
-  const base = data || [];
-  const repeated = hugeMode
-    ? Array.from({ length: Math.ceil(50000 / base.length) }, (_, i) =>
-        base.map((t) => ({ ...t, id: `${t.id}-${i}` }))
-      )
-        .flat()
-        .slice(0, 50000)
-    : base;
+  const repeated = useMemo(() => {
+    const base = data || [];
+    if (!hugeMode) return base;
+    if (base.length === 0) return base;
 
-  const filtered = repeated.filter((t) => {
-    const meta = metaById[t.id] || {};
-    const matchStatus = status === 'all' ? true : meta.status === status;
-    const matchAssignee =
-      assigneeId === 'all'
-        ? true
-        : t.userId === assigneeId || meta.assigneeId === assigneeId;
-    const q = search.trim().toLowerCase();
-    const matchText = q
-      ? t.title.toLowerCase().includes(q) || t.body.toLowerCase().includes(q)
-      : true;
-    return matchStatus && matchAssignee && matchText;
-  });
+    return Array.from({ length: Math.ceil(50000 / base.length) }, (_, i) =>
+      base.map((t) => ({ ...t, id: `${t.id}-${i}` }))
+    )
+      .flat()
+      .slice(0, 50000);
+  }, [hugeMode, data]);
 
-  const sorted = filtered.sort((a, b) => {
-    const ma = metaById[a.id]?.updatedAt || 0;
-    const mb = metaById[b.id]?.updatedAt || 0;
-    return mb - ma;
-  });
+  const filtered = useMemo(() => {
+    return repeated.filter((t) => {
+      const meta = metaById[t.id] || {};
+      const matchStatus = status === 'all' ? true : meta.status === status;
+      const matchAssignee =
+        assigneeId === 'all'
+          ? true
+          : t.userId === assigneeId || meta.assigneeId === assigneeId;
+      const q = search.trim().toLowerCase();
+      const matchText = q
+        ? t.title.toLowerCase().includes(q) || t.body.toLowerCase().includes(q)
+        : true;
+      return matchStatus && matchAssignee && matchText;
+    });
+  }, [repeated, metaById, status, assigneeId, search]);
+
+  const sorted = useMemo(() => {
+    return filtered.sort((a, b) => {
+      const ma = metaById[a.id]?.updatedAt || 0;
+      const mb = metaById[b.id]?.updatedAt || 0;
+      return mb - ma;
+    });
+  }, [filtered, metaById]);
 
   return {
     sorted,
